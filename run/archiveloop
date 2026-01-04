@@ -192,6 +192,10 @@ function ensure_cam_file_is_mounted () {
   disconnect_usb_drives_from_host
   ensure_mountpoint_is_mounted_with_retry "$CAM_MOUNT"
   log "Ensured cam file is mounted."
+
+  # 利用特斯拉行车记录时产生的文件名同步时间
+  # 关键：一旦挂载成功，立即同步时间，后续所有的日志和快照操作都拥有正确的时间
+  /root/bin/sync_time_from_tesla.sh >> "$LOG_FILE" 2>&1 || true
 }
 
 function ensure_music_file_is_mounted () {
@@ -630,7 +634,12 @@ function archive_teslacam_clips () {
   then
     if [ "$archive_success" = "true" ]
     then
-      clean_cam_mount freespace
+      if [ "${RSYNC_SERVER:-}" = "127.0.0.1" ] || [ "${RSYNC_SERVER:-}" = "localhost" ]
+      then
+        log "Skipping clean_cam_mount. Manual cleanup required on Tesla screen."
+      else
+        clean_cam_mount freespace
+      fi
     else
       log "Skipping cleaning step after archive error"
     fi

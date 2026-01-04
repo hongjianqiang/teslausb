@@ -123,6 +123,26 @@ function check_archive_configs () {
             check_variable "RSYNC_PATH"
             export ARCHIVE_SERVER="$RSYNC_SERVER"
             check_rsync
+            # === 本地 rsync 模式 SSH 自动化配置 ===
+            if [ "$RSYNC_SERVER" = "127.0.0.1" ] || [ "$RSYNC_SERVER" = "localhost" ]; then
+                log_progress "Configuring local SSH for loopback rsync..."
+                mkdir -p /root/.ssh
+                chmod 700 /root/.ssh
+                if [ ! -f /root/.ssh/id_rsa ]; then
+                    ssh-keygen -t rsa -N "" -f /root/.ssh/id_rsa
+                fi
+                # 将公钥加入授权列表（使用 grep 检查防止重复添加）
+                if ! grep -qf /root/.ssh/id_rsa.pub /root/.ssh/authorized_keys 2>/dev/null; then
+                    cat /root/.ssh/id_rsa.pub >> /root/.ssh/authorized_keys
+                fi
+                chmod 600 /root/.ssh/authorized_keys
+                
+                # 关键：预先扫描 127.0.0.1、localhost 的主机密钥，彻底解决 yes/no 确认问题
+                ssh-keyscan -H 127.0.0.1 >> /root/.ssh/known_hosts 2>/dev/null
+                ssh-keyscan -H localhost >> /root/.ssh/known_hosts 2>/dev/null
+                # 去重处理
+                sort -u /root/.ssh/known_hosts -o /root/.ssh/known_hosts
+            fi
             ;;
         rclone)
             check_variable "RCLONE_DRIVE"
